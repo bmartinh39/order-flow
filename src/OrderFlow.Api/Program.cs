@@ -1,29 +1,34 @@
+using System.Text.Json.Serialization;
+using OrderFlow.Api.Orders;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddTransient<TransientOp>();
-builder.Services.AddScoped<ScopedOp>();
-builder.Services.AddSingleton<SingletonOp>();
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddSingleton<IOrderStore, InMemoryOrderStore>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 
-// Each type is asked for TWICE in the same request.
-app.MapGet("/lifetimes", (TransientOp t1, TransientOp t2,
-                          ScopedOp s1, ScopedOp s2,
-                          SingletonOp g1, SingletonOp g2) => new
+app.UseExceptionHandler(new ExceptionHandlerOptions
 {
-    transient = new[] { t1.Id, t2.Id },
-    scoped    = new[] { s1.Id, s2.Id },
-    singleton = new[] { g1.Id, g2.Id },
+    // Keep 400 for bad input (e.g. malformed JSON) instead of turning it into a 500.
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad
+        ? bad.StatusCode
+        : StatusCodes.Status500InternalServerError
 });
+app.UseStatusCodePages();
 
-app.Run();
-
-abstract class Operation { 
-    public string Id { get; } = Guid.NewGuid().ToString()[..8]; 
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
 }
 
-sealed class TransientOp : Operation;
-sealed class ScopedOp    : Operation;
-sealed class SingletonOp : Operation;
+app.MapOrderEndpoints();
 
+app.Run();
 
