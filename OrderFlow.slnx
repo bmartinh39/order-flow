@@ -1,8 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/OrderFlow.Api/OrderFlow.Api.csproj" />
+    <Project Path="src/OrderFlow.Contracts/OrderFlow.Contracts.csproj" />
+    <Project Path="src/OrderFlow.Messaging/OrderFlow.Messaging.csproj" />
+    <Project Path="src/OrderFlow.Notifications/OrderFlow.Notifications.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OrderFlow.Api.Tests/OrderFlow.Api.Tests.csproj" />
+    <Project Path="tests/OrderFlow.Messaging.Tests/OrderFlow.Messaging.Tests.csproj" />
   </Folder>
 </Solution>

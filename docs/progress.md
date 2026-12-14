@@ -29,7 +29,15 @@ Task lists per milestone. Scope and rules are in `CLAUDE.md`.
 - [x] `DomainException` mapped to 422
 - [x] README and GitHub Actions CI (build with warnings as errors, then test)
 
-## M3 · First message over RabbitMQ
+## M3 · First message over RabbitMQ ✅ (branch `m3-first-message`)
+
+- [x] `OrderFlow.Contracts` with `IIntegrationEvent` and `OrderPlaced` (pulled forward from M5: both sides need it)
+- [x] `OrderFlow.Messaging`: shared connection, publisher with confirms, `EventConsumer` hosted service with manual acks
+- [x] Orders.Api publishes `OrderPlaced` after saving (dual-write gap documented; fixed in M7)
+- [x] `OrderFlow.Notifications` worker consumes `notifications.order-placed` and logs a simulated email
+- [x] RabbitMQ (+ management UI) in compose; Dockerfiles so `docker compose up --build` runs the whole system
+- [x] Tests: API publishes the right message and properties; consumer receives, fans out to every bound queue, survives a handler failure
+- [x] `.gitattributes` for consistent line endings
 ## M4 · Reliable consuming
 ## M5 · Payments + Inventory workers
 ## M6 · Orders reacts back
