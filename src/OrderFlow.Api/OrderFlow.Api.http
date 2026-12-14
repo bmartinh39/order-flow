@@ -1,6 +1,39 @@
 @OrderFlow.Api_HostAddress = http://localhost:5252
 
-GET {{OrderFlow.Api_HostAddress}}/weatherforecast/
+# Place an order. "# @name" lets later requests read this response.
+# @name placeOrder
+POST {{OrderFlow.Api_HostAddress}}/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "ada@example.com",
+  "lines": [
+    { "sku": "BOOK-001", "quantity": 2 },
+    { "sku": "MUG-042", "quantity": 1 }
+  ]
+}
+
+###
+
+# Fetch the order placed above. Send placeOrder first.
+GET {{OrderFlow.Api_HostAddress}}/orders/{{placeOrder.response.body.$.id}}
 Accept: application/json
+
+###
+
+# Unknown id -> 404.
+GET {{OrderFlow.Api_HostAddress}}/orders/00000000-0000-0000-0000-000000000000
+Accept: application/json
+
+###
+
+# Invalid input -> 400 with a ProblemDetails body listing each invalid field.
+POST {{OrderFlow.Api_HostAddress}}/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "not-an-email",
+  "lines": []
+}
 
 ###
