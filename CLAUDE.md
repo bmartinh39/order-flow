@@ -1,14 +1,14 @@
 # OrderFlow
 
-A **learning project**. The goal is for the developer (the user) to get good at
-**ASP.NET Core** and **event-driven microservices with RabbitMQ** by building them.
-Working code is a side effect; understanding is the product. When speed and learning
-pull apart, choose learning.
+A **portfolio project**: an event-driven order-processing system built with **ASP.NET Core**
+and **RabbitMQ** microservices. It should show deliberate, production-minded design to
+someone reading the repo. Code quality, clear design choices and a working one-command
+demo matter more than feature count.
 
 ## Domain
 
-An order-processing system. A customer places an order; payment, inventory and
-notifications react to events, not to direct calls.
+A customer places an order; payment, inventory and notifications react to events, not to
+direct calls.
 
 ```
             HTTP                    RabbitMQ (topic exchange "orderflow.events")
@@ -21,97 +21,102 @@ notifications react to events, not to direct calls.
 
 ## Scope: milestones
 
-Each milestone is small enough to finish, and each adds one main concept. Do them in order.
-Don't pull in a later milestone's tech early.
+Build in order, through M8. Don't bring in a later milestone's tech early.
 
-| # | Milestone | Concepts learned |
-|---|-----------|------------------|
-| 0 | **Orders.Api foundations** (done in part) | Minimal APIs, DI lifetimes, TypedResults, validation, ProblemDetails, options pattern, logging |
-| 1 | **Tests** for Orders.Api | xUnit, `WebApplicationFactory`, testing endpoints end to end |
-| 2 | **Real persistence** | EF Core + PostgreSQL in Docker, migrations, async all the way down |
-| 3 | **First message**: Orders.Api publishes `OrderPlaced`; a console worker logs it | `docker compose`, RabbitMQ.Client (v7, async), exchanges/queues/bindings, `BackgroundService` |
-| 4 | **Reliable consuming** | manual acks, prefetch, poison messages, retries, dead-letter exchange |
-| 5 | **Payments + Inventory workers** reacting to events | choreography, a shared `Contracts` project, message versioning |
+| # | Milestone | What it demonstrates |
+|---|-----------|----------------------|
+| 0 | **Orders.Api foundations** (done) | Minimal APIs, DI, TypedResults, validation, ProblemDetails |
+| 1 | **Integration tests** for Orders.Api | xUnit, `WebApplicationFactory`, test doubles via DI |
+| 2 | **Persistence + rich domain model** | EF Core + PostgreSQL, migrations, `Order` aggregate with invariants |
+| 3 | **First message**: Orders.Api publishes `OrderPlaced`; a worker consumes it | `docker compose`, RabbitMQ.Client v7 (async), exchanges/queues/bindings, `BackgroundService` |
+| 4 | **Reliable consuming** | manual acks, prefetch, retries, dead-letter exchange |
+| 5 | **Payments + Inventory workers** | choreography, shared `Contracts` project, message versioning |
 | 6 | **Orders reacts back** (status → Paid / Cancelled) | eventual consistency, idempotent consumers, correlation IDs |
-| 7 | **Transactional outbox** | dual-write problem, at-least-once delivery |
+| 7 | **Transactional outbox** | solving the dual-write problem, at-least-once delivery |
 | 8 | **Observability** | OpenTelemetry traces across HTTP + RabbitMQ, health checks, structured logs |
-| 9 | *Stretch*: saga/process manager, MassTransit comparison, .NET Aspire, API gateway (YARP), auth | Pick what's interesting |
 
-**Out of scope** (unless we decide otherwise): front end, Kubernetes, cloud deploy, a real payment provider.
+**Throughout:** a `README.md` (architecture diagram, how to run, design decisions and trade-offs,
+what each part demonstrates), a single `docker compose up` that runs everything, and GitHub
+Actions CI running build and tests.
 
-**Library rule:** learn the raw tool before the abstraction. Use `RabbitMQ.Client` directly
-through milestone 8; MassTransit or similar only as a stretch comparison.
+**Out of scope:** front end, Kubernetes, cloud deploy, a real payment provider, saga
+orchestration, MassTransit, API gateway, auth.
+
+**Library rule:** use `RabbitMQ.Client` directly, not MassTransit or similar. Showing the
+mechanics (acks, DLX, outbox) is the point of the portfolio.
+
+## Architecture
+
+**Vertical slices + light DDD. Not Clean Architecture's layered projects.**
+
+- **Each service is a bounded context** with its own model and its own database. Services
+  communicate only through integration events defined in `OrderFlow.Contracts`. No shared
+  database, and no synchronous calls between services.
+- **One project per service**, organized by feature folder (`Orders/`), with a `Domain/` folder
+  for the model. Don't split services into Domain/Application/Infrastructure/Api projects: for
+  services this size that adds ceremony without clarity. The README states this choice.
+- **Rich domain model where there are real rules.** `Order` is an aggregate: private setters,
+  factory method for creation, behavior methods (`MarkPaid()`, `Cancel()`) that enforce valid
+  state transitions and raise domain events. Endpoints and consumers orchestrate; they don't
+  hold business rules.
+- **Value objects only where they enforce something** (e.g. a quantity range, an email), not
+  wrappers around every primitive.
+- **Domain events ≠ integration events.** Domain events are internal to a service. Integration
+  events are the public contract on RabbitMQ, mapped from domain events (via the outbox from M7).
+- **Keep it simple:** no repository-per-entity or generic-repository layer over EF Core,
+  no MediatR. The `DbContext` is the unit of work. Add an abstraction only when a test or a
+  second implementation needs it.
 
 ## Division of labor
 
-**The user writes the code that teaches the concept.** Claude is a mentor, reviewer
-and pair programmer, not the main author.
+**Claude builds; the user steers and reviews.**
 
-### The user does
-- Writes all domain logic, endpoints, publishers, consumers, and EF mappings.
-- Makes design decisions (Claude may lay out options and trade-offs, then the user picks).
-- Runs things, reads errors first, and tries to debug before asking.
-- Commits their own work.
-
-### Claude does
-- **Explains** concepts before a milestone starts: what problem it solves and what to read.
-- **Breaks each milestone into small tasks** with a clear "done when…" for each.
-- **Reviews** the user's code: correctness, idiomatic ASP.NET Core, async/DI mistakes,
-  messaging pitfalls. Explains *why*, links to the docs, and points to the line rather than
-  rewriting it.
-- **Gives hints in steps** when the user is stuck: (1) a question or pointer, (2) the concept or
-  API name, (3) a small snippet, (4) a full solution only if the user asks for one.
-- **Writes boilerplate the user has already learned or that teaches nothing new:**
-  `docker-compose.yml`, `.gitignore`, csproj/solution wiring, test fixtures the user already
-  understands. Says so when it does.
-- Asks a quick check question at the end of a milestone ("what happens if the consumer crashes
-  before acking?").
-
-### Claude does not
-- Write feature code in `src/` unless the user asks for it outright ("write it", "show me the
-  solution"). Even then, it explains the code afterwards.
-- Edit the user's files to fix review findings. It reports them; the user fixes them.
-- Add packages, projects, or patterns from later milestones.
-- Commit or push unless asked.
-
-The user can override any of this for a task ("just do this one").
+- **Claude** implements each milestone end to end: code, tests, Docker and CI config, README
+  updates. It runs the build and tests and confirms things work before saying a milestone is done.
+- **The user** decides scope and design questions, reviews each milestone, and asks for changes.
+- **Decisions:** for choices with a clear default, Claude picks, proceeds, and mentions the choice.
+  For choices that change scope or the public design (new service, dropping a milestone,
+  contract shape), Claude asks first.
+- **Explanations:** after each milestone, a short summary of what changed and any design
+  decisions worth knowing. More detail only on request.
+- Claude doesn't commit or push unless asked.
 
 ## Workflow per milestone
 
-1. **Brief**: Claude explains the concept and its why, and lists 3–6 tasks in `docs/progress.md`.
-2. **Build**: the user works through tasks on a branch `m<N>-<short-name>`.
-3. **Review**: the user asks for a review (`/code-review` or "review my changes"); Claude reviews and the user fixes.
-4. **Debrief**: a quick check question, then the user writes 2–3 lines of "what I learned" in
-   `docs/progress.md`.
-5. Merge into `main`.
+1. Claude lists the milestone's tasks in `docs/progress.md`.
+2. Claude builds on branch `m<N>-<short-name>`, with tests, and runs `dotnet test` (and the
+   compose stack once it exists) before calling it done.
+3. Claude updates the README if the milestone changes how to run the system or adds a design decision.
+4. The user reviews; Claude makes requested changes.
+5. Merge into `master`.
 
 ## Coding practices
 
 **General**
-- .NET 10, C# latest, `Nullable` and `ImplicitUsings` enabled. Warnings are worth reading.
-- Feature folders (`Orders/OrderEndpoints.cs`, `Orders/OrderModels.cs`…), not `Controllers/Models/Services`.
+- .NET 10, C# latest, `Nullable` and `ImplicitUsings` enabled. No warnings left in the build.
+- Feature folders (`Orders/OrderEndpoints.cs`…), not `Controllers/Models/Services`.
 - Minimal APIs with `TypedResults` and `Results<…>` return types. `MapGroup` per feature, one
   `Map<Feature>Endpoints` extension method each.
-- Records for DTOs and messages. Keep API DTOs separate from persistence entities once EF arrives.
-- Inject `TimeProvider`, never `DateTime.Now`. Store and send times as UTC `DateTimeOffset`.
-- Errors come back as ProblemDetails (RFC 9457). Validation lives at the edge.
+- Records for API DTOs and messages. API DTOs are separate from domain entities.
+- Inject `TimeProvider`, never `DateTime.Now`. Times are UTC `DateTimeOffset`.
+- Errors come back as ProblemDetails (RFC 9457). Input validation at the edge; business rules in the domain.
 - Async all the way down: no `.Result` or `.Wait()`. Pass `CancellationToken` through.
 - Config via the options pattern (`IOptions<T>` + a settings record), never hard-coded hosts or passwords.
-- Comments explain *why*, not *what*. Learning notes are welcome where something is non-obvious.
+- Comments explain *why*, not *what*.
+- Pin NuGet packages to versions that support `net10.0` (newer majors may target a later .NET).
 
 **Messaging**
-- Message contracts live in `src/OrderFlow.Contracts`: plain records, past-tense event names
+- Contracts live in `src/OrderFlow.Contracts`: plain records, past-tense event names
   (`OrderPlaced`), each with `MessageId`, `CorrelationId` and `OccurredAt`.
-- Contracts change only by adding things. A breaking change means a new message type or version.
-- Consumers must be **idempotent**: assume every message can arrive twice.
-- Manual acks only. Ack after the work is done. Dead-letter anything that can't be processed.
+- Contracts change only additively. A breaking change means a new message type or version.
+- Consumers are **idempotent**: every message may arrive more than once.
+- Manual acks only, after the work is done. Unprocessable messages go to a dead-letter exchange.
 - One topic exchange, `orderflow.events`. Routing key = `<service>.<event>` (e.g. `orders.order-placed`).
   One queue per consumer per purpose (e.g. `payments.order-placed`).
-- Each service owns its own data. No service reads another's database.
 
 **Testing**
-- xUnit. Integration tests over unit tests for endpoints (`WebApplicationFactory`). Unit tests for
-  pure logic. Testcontainers for Postgres and RabbitMQ once they exist.
+- xUnit. Integration tests over HTTP for endpoints (`WebApplicationFactory`); unit tests for
+  domain logic. Testcontainers for Postgres and RabbitMQ once they exist.
 - Test names say what they check: `PlaceOrder_WithNoLines_Returns400`.
 
 ## Layout (target)
@@ -119,15 +124,17 @@ The user can override any of this for a task ("just do this one").
 ```
 src/
   OrderFlow.Api/              # Orders service (HTTP)
-  OrderFlow.Contracts/        # shared message records (from M5)
+  OrderFlow.Contracts/        # integration event records (from M5)
   OrderFlow.Payments/         # worker (from M5)
   OrderFlow.Inventory/        # worker (from M5)
   OrderFlow.Notifications/    # worker (from M5)
 tests/
-  OrderFlow.Api.Tests/        # from M1
+  OrderFlow.Api.Tests/
 docs/
-  progress.md                 # milestone tasks + learning log
-docker-compose.yml            # postgres, rabbitmq (+ management UI on :15672)
+  progress.md                 # milestone task lists
+.github/workflows/ci.yml
+docker-compose.yml            # postgres, rabbitmq (+ management UI on :15672), services
+README.md
 ```
 
 ## Commands
@@ -135,8 +142,8 @@ docker-compose.yml            # postgres, rabbitmq (+ management UI on :15672)
 ```powershell
 dotnet build OrderFlow.slnx
 dotnet run --project src/OrderFlow.Api          # http://localhost:5252, OpenAPI at /openapi/v1.json
-dotnet test                                     # from M1
+dotnet test
 docker compose up -d                            # from M2/M3
 ```
 
-Environment: Windows 11, PowerShell, .NET SDK 10.0.402, Docker 28.
+Environment: Windows 11, PowerShell, .NET SDK 10.0.402, Docker 28. Main branch is `master`.
