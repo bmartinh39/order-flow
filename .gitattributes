@@ -1,0 +1,10 @@
+# Store text files with LF in the repository; check them out with the platform's line endings.
+* text=auto
+
+# Files run inside Linux containers or CI must keep LF everywhere.
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary

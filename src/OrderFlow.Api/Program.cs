@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using OrderFlow.Api.Domain;
 using OrderFlow.Api.Orders;
 using OrderFlow.Api.Persistence;
+using OrderFlow.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,7 @@ builder.Services.AddDbContext<OrdersDbContext>((sp, options) => options
     .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Orders")
         ?? throw new InvalidOperationException("Connection string 'Orders' is not configured."))
     .UseSnakeCaseNamingConvention());
+builder.Services.AddRabbitMqMessaging();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();

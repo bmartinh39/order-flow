@@ -118,18 +118,30 @@ mechanics (acks, DLX, outbox) is the point of the portfolio.
 - xUnit. Integration tests over HTTP for endpoints (`WebApplicationFactory`); unit tests for
   domain logic. Testcontainers for Postgres and RabbitMQ once they exist.
 - Test names say what they check: `PlaceOrder_WithNoLines_Returns400`.
+- **Dispose hosts and factories asynchronously in tests**: `await ((IAsyncDisposable)host).DisposeAsync()`,
+  never `host.Dispose()`. Synchronous dispose blocks on async RabbitMQ cleanup and deadlocks
+  against xUnit's synchronization context until a timeout fires (it cost 45s per test in M3).
+  The same goes for anything else holding RabbitMQ channels or connections, and for
+  `.Result`/`.Wait()` anywhere in tests.
+- **Watch test durations, not just pass/fail.** Each suite runs in seconds (plus container
+  startup). If one suddenly takes much longer, or the time varies between runs, look for a
+  hidden timeout: time setup, test body and teardown separately before changing library code.
+- Test with more than one of a thing when the code looks it up by type: two consumers of the
+  same event, two handlers, two queues. Lookups by interface silently pick the last registration.
 
 ## Layout (target)
 
 ```
 src/
   OrderFlow.Api/              # Orders service (HTTP)
-  OrderFlow.Contracts/        # integration event records (from M5)
+  OrderFlow.Contracts/        # integration event records
+  OrderFlow.Messaging/        # RabbitMQ connection, publisher, consumer host (shared plumbing)
   OrderFlow.Payments/         # worker (from M5)
   OrderFlow.Inventory/        # worker (from M5)
-  OrderFlow.Notifications/    # worker (from M5)
+  OrderFlow.Notifications/    # worker
 tests/
   OrderFlow.Api.Tests/
+  OrderFlow.Messaging.Tests/
 docs/
   progress.md                 # milestone task lists
 .github/workflows/ci.yml
@@ -143,7 +155,8 @@ README.md
 dotnet build OrderFlow.slnx
 dotnet run --project src/OrderFlow.Api          # http://localhost:5252, OpenAPI at /openapi/v1.json
 dotnet test
-docker compose up -d                            # from M2/M3
+docker compose up --build                       # whole system
+docker compose up -d postgres rabbitmq          # infrastructure only, run services from the IDE
 ```
 
 Environment: Windows 11, PowerShell, .NET SDK 10.0.402, Docker 28. Main branch is `main`.
