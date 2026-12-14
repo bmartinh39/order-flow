@@ -88,7 +88,7 @@ mechanics (acks, DLX, outbox) is the point of the portfolio.
    compose stack once it exists) before calling it done.
 3. Claude updates the README if the milestone changes how to run the system or adds a design decision.
 4. The user reviews; Claude makes requested changes.
-5. Merge into `master`.
+5. Merge into `main`.
 
 ## Coding practices
 
@@ -146,4 +146,4 @@ dotnet test
 docker compose up -d                            # from M2/M3
 ```
 
-Environment: Windows 11, PowerShell, .NET SDK 10.0.402, Docker 28. Main branch is `master`.
+Environment: Windows 11, PowerShell, .NET SDK 10.0.402, Docker 28. Main branch is `main`.
