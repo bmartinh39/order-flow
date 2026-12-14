@@ -1,12 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using OrderFlow.Api.Orders;
 
 namespace OrderFlow.Api.Tests.Orders;
 
-public class GetOrderTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiCollection.Name)]
+public class GetOrderTests(OrdersApiFactory factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
@@ -15,13 +14,13 @@ public class GetOrderTests(WebApplicationFactory<Program> factory)
     {
         var placed = await _client.PostAsJsonAsync("/orders",
             new PlaceOrderRequest("ada@example.com", [new OrderLineRequest("BOOK-001", 2)]));
-        var created = await placed.Content.ReadFromJsonAsync<Order>(TestJson.Options);
+        var created = await placed.Content.ReadFromJsonAsync<OrderResponse>(TestJson.Options);
 
         // Follow the Location header, as a real client would.
         var response = await _client.GetAsync(placed.Headers.Location);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var fetched = await response.Content.ReadFromJsonAsync<Order>(TestJson.Options);
+        var fetched = await response.Content.ReadFromJsonAsync<OrderResponse>(TestJson.Options);
         Assert.NotNull(fetched);
         Assert.Equal(created!.Id, fetched.Id);
         Assert.Equal(created.CustomerEmail, fetched.CustomerEmail);

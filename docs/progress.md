@@ -18,8 +18,16 @@ Task lists per milestone. Scope and rules are in `CLAUDE.md`.
 - [x] Malformed JSON returns 400, not 500
 - [x] `FakeTimeProvider` swapped in via `ConfigureTestServices` to assert `PlacedAt`
 
-## M2 · Persistence + rich domain model
-*Not started.*
+## M2 · Persistence + rich domain model ✅ (branch `m2-persistence`)
+
+- [x] `docker-compose.yml` with PostgreSQL 17
+- [x] `Order` aggregate (`Place`, `MarkPaid`, `Cancel`) and `OrderLine` value object, with domain unit tests
+- [x] API DTOs (`OrderResponse`) separated from the domain model
+- [x] EF Core + Npgsql, snake_case naming, lines as an owned collection, `InitialCreate` migration
+- [x] In-memory store removed; endpoints async with `CancellationToken`
+- [x] Integration tests run against PostgreSQL via Testcontainers
+- [x] `DomainException` mapped to 422
+- [x] README and GitHub Actions CI (build with warnings as errors, then test)
 
 ## M3 · First message over RabbitMQ
 ## M4 · Reliable consuming
