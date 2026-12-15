@@ -1,0 +1,41 @@
+{
+  // Start the infrastructure first: docker compose up -d postgres rabbitmq
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Orders.Api",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/OrderFlow.Api/bin/Debug/net10.0/OrderFlow.Api.dll",
+      "cwd": "${workspaceFolder}/src/OrderFlow.Api",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5252",
+        "RabbitMq__Heartbeat": "01:00:00" // stay connected while paused at a breakpoint
+      },
+      "console": "internalConsole",
+      "presentation": { "hidden": true }
+    },
+    {
+      "name": "Notifications",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/OrderFlow.Notifications/bin/Debug/net10.0/OrderFlow.Notifications.dll",
+      "cwd": "${workspaceFolder}/src/OrderFlow.Notifications",
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development",
+        "RabbitMq__Heartbeat": "01:00:00"
+      },
+      "console": "internalConsole",
+      "presentation": { "hidden": true }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "OrderFlow (API + Notifications)",
+      "configurations": ["Orders.Api", "Notifications"],
+      "preLaunchTask": "build",
+      "stopAll": true
+    }
+  ]
+}

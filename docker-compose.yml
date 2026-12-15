@@ -23,6 +23,9 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: orderflow
       RABBITMQ_DEFAULT_PASS: orderflow
+      # Lets a client ask for a heartbeat of up to 1 hour, as .vscode/launch.json does so that
+      # breakpoints don't drop the connection. Other clients keep their default of 60 seconds.
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -rabbit heartbeat 3600
     ports:
       - "5672:5672"     # AMQP
       - "15672:15672"   # management UI: http://localhost:15672

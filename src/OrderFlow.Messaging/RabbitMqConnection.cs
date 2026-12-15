@@ -28,6 +28,7 @@ public sealed class RabbitMqConnection(IOptions<RabbitMqOptions> options) : IAsy
                 Uri = settings.ConnectionUri
                       ?? throw new InvalidOperationException("Connection string 'RabbitMq' is not configured."),
                 ClientProvidedName = settings.ClientName,
+                RequestedHeartbeat = settings.Heartbeat,
                 // Reconnects and re-declares queues/bindings/consumers after a network blip.
                 AutomaticRecoveryEnabled = true,
                 TopologyRecoveryEnabled = true,
