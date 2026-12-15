@@ -17,6 +17,7 @@ public static class MessagingServiceCollectionExtensions
             {
                 if (config.GetConnectionString("RabbitMq") is { Length: > 0 } uri)
                     options.ConnectionUri = new Uri(uri);
+                options.Heartbeat = config.GetValue("RabbitMq:Heartbeat", options.Heartbeat);
             })
             .Validate(o => o.ConnectionUri is not null, "Connection string 'RabbitMq' is not configured.")
             .ValidateOnStart();
